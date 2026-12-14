@@ -835,6 +835,13 @@ def _check_once(
                 "is_datacenter": exit_info.get("is_datacenter"),
             }
             result["residential"] = classify_network(org, exit_info.get("is_datacenter"))
+            if os.environ.get("OFFICIAL_SSTP_SNAPSHOT"):
+                measured = str(exit_info.get("country_code") or "").upper()
+                if re.fullmatch(r"[A-Z]{2}", measured):
+                    result["country_code"] = measured
+                    result["country"] = str(exit_info.get("country") or measured)
+                else:
+                    result.update(success=False, status="failed", error="No measured exit country")
         elif success:
             result["residential"] = "unknown"
         return result
@@ -1364,6 +1371,26 @@ def main() -> None:
         die("VPN GATE", "VPN Gate 返回 0 个原始节点，拒绝生成空结果")
 
     sstp_nodes = to_sstp_nodes(rows)
+    official_branch = os.environ.get("OFFICIAL_SSTP_SNAPSHOT", "")
+    if official_branch:
+        resp = api_session.get(official_branch, timeout=15, allow_redirects=False)
+        if resp.status_code != 200:
+            die("VPN GATE", f"官方 SSTP 快照不可用 (HTTP {resp.status_code})")
+        catalog = resp.json()
+        checked_at = datetime.fromisoformat(catalog["asof"])
+        age = (datetime.now(timezone.utc) - checked_at).total_seconds()
+        if catalog.get("source") != "https://www.vpngate.net/en/" or not -120 <= age <= 10800:
+            die("VPN GATE", "官方 SSTP 快照来源或时间无效")
+        verified = []
+        by_host = {n.host: n for n in sstp_nodes}
+        for item in catalog["pairs"][:1000]:
+            m = re.fullmatch(r"((?:vpn[0-9]{1,16}|public-vpn-[0-9-]{1,32})\.opengw\.net):([1-9][0-9]{0,4})", item)
+            if not m or int(m[2]) > 65535:
+                continue
+            h, port = m[1], int(m[2])
+            n = by_host.get(h)
+            verified.append(Node(host=h, port=port, ip=n.ip if n else "", country=n.country if n else "", country_code=n.country_code if n else "", ping=n.ping if n else None, score=n.score if n else None))
+        sstp_nodes = verified
     sstp_count = len(sstp_nodes)
     if sstp_count == 0:
         die("VPN GATE", f"从 {raw_count} 个原始节点中没有解析出任何 SSTP(TCP) 节点")
