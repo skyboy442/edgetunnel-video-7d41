@@ -21,6 +21,7 @@ jobs:
       - name: Refresh the official SSTP allowlist
         run: |
           python official_catalog.py
+          mv official-sstp.json "$RUNNER_TEMP/official-sstp.json"
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git fetch origin verified-catalog || true
@@ -29,6 +30,7 @@ jobs:
           else
             git switch --orphan verified-catalog
           fi
+          mv "$RUNNER_TEMP/official-sstp.json" official-sstp.json
           git add -f official-sstp.json
           git commit -m "Refresh official volunteer SSTP catalog"
           git push origin HEAD:verified-catalog
@@ -49,7 +51,7 @@ jobs:
           CHECK_TOKEN: ${{ secrets.CHECK_TOKEN }}
           CHECK_WORKER: "https://edgetunnel-gate-check-7d41.pages.dev/check?sstp=vpn:vpn@"
           VPNGATE_API: "https://www.vpngate.net/api/iphone/"
-          HOSTS_ENTRY: "edgetunnel-private-7d41.pages.dev:443"
+          HOSTS_ENTRY: "edgetunnel-video-7d41.pages.dev:443"
           PROBE_EDGES: "false"
           CHECK_CONCURRENCY: "8"
           CHECK_RETRIES: "0"
@@ -70,7 +72,7 @@ jobs:
               print(f'{name} preflight HTTP {r.status_code}', flush=True)
               expected={'auth':400,'directory':403}[name]
               if r.status_code != expected:
-                  raise SystemExit(f'{name} prerequisite did not return {expected}')
+                  raise SystemExit(f'{name} prerequisite did not return {expected}: {r.text[:130]}')
           PY
           python vpngate.py
           test -s public/nodes.txt
