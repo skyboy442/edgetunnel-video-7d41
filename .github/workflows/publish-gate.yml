@@ -52,6 +52,7 @@ jobs:
         env:
           CHECK_TOKEN: ${{ secrets.CHECK_TOKEN }}
           CHECK_WORKER: "https://edgetunnel-gate-check-7d41.pages.dev/check?sstp=vpn:vpn@"
+          OFFICIAL_SSTP_SNAPSHOT: "https://raw.githubusercontent.com/skyboy442/edgetunnel-video-7d41/verified-catalog/official-sstp.json"
           VPNGATE_API: "https://www.vpngate.net/api/iphone/"
           HOSTS_ENTRY: "edgetunnel-video-7d41.pages.dev:443"
           PROBE_EDGES: "false"
