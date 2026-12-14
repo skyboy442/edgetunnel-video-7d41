@@ -7,7 +7,33 @@ concurrency:
   group: gate-directory-pages
   cancel-in-progress: false
 jobs:
+  catalog:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: pip install -r requirements.txt
+      - name: Refresh the official SSTP allowlist
+        run: |
+          python official_catalog.py
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git fetch origin verified-catalog || true
+          if git show-ref --verify --quiet refs/remotes/origin/verified-catalog; then
+            git switch -c verified-catalog --track origin/verified-catalog
+          else
+            git switch --orphan verified-catalog
+          fi
+          git add -f official-sstp.json
+          git commit -m "Refresh official volunteer SSTP catalog"
+          git push origin HEAD:verified-catalog
   collect:
+    needs: catalog
     runs-on: ubuntu-latest
     timeout-minutes: 12
     steps:
