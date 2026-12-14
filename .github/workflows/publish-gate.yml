@@ -30,8 +30,22 @@ jobs:
           MAX_CHECK_NODES: "90"
           EDGE_PER_NODE: "1"
           HTTP_TIMEOUT: "15"
+          MERGE_MIRROR: "false"
+          VPNGATE_EXTRA_MIRRORS: ""
+          VPNGATE_MIRROR: ""
         run: |
           test -n "$CHECK_TOKEN" || { echo "::error::Missing detector secret"; exit 1; }
+          python - <<'PY'
+          import os, requests
+          auth={'Authorization': 'Bearer '+os.environ['CHECK_TOKEN']}
+          base='https://edgetunnel-gate-check-7d41.pages.dev/check'
+          for name, args in [('auth', {}), ('directory', {'sstp':'vpn:vpn@vpn0000000000000000.opengw.net:443'})]:
+              r=requests.get(base,headers=auth,params=args,timeout=12,allow_redirects=False)
+              print(f'{name} preflight HTTP {r.status_code}', flush=True)
+              expected={'auth':400,'directory':403}[name]
+              if r.status_code != expected:
+                  raise SystemExit(f'{name} prerequisite did not return {expected}')
+          PY
           python vpngate.py
           test -s public/nodes.txt
           if grep -qF "$CHECK_TOKEN" public/index.html public/data.json public/nodes.txt; then
